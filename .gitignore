@@ -1,0 +1,10 @@
+.env
+.env.*
+.DS_Store
+Thumbs.db
+*.log
+*.swp
+*.swo
+*~
+.#*
+.vscode/*.tmp

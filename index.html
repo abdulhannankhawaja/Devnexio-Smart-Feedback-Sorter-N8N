@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Feedback Sorter</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #f8fafc;
+      color: #0f172a;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+    .card {
+      width: 100%;
+      max-width: 520px;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 28px;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.06);
+    }
+    h1 { margin: 0 0 6px; font-size: 1.4rem; }
+    p.subtitle { margin: 0 0 20px; color: #64748b; font-size: 0.92rem; }
+    label { display: block; font-weight: 600; font-size: 0.88rem; margin-bottom: 6px; }
+    input, textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      margin-bottom: 16px;
+      outline: none;
+    }
+    input:focus, textarea:focus { border-color: #2563eb; }
+    textarea { min-height: 110px; resize: vertical; }
+    button {
+      width: 100%;
+      padding: 12px;
+      background: #2563eb;
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.98rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover:not(:disabled) { background: #1d4ed8; }
+    button:disabled { opacity: 0.65; cursor: not-allowed; }
+    .result-box {
+      margin-top: 20px;
+      padding: 16px;
+      border-radius: 10px;
+      border: 1px solid #e2e8f0;
+      background: #f1f5f9;
+      display: none;
+    }
+    .result-box.error {
+      background: #fef2f2;
+      border-color: #fecaca;
+      color: #991b1b;
+    }
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .positive, .low { background: #dcfce7; color: #166534; }
+    .neutral, .medium { background: #fef9c3; color: #854d0e; }
+    .negative, .high { background: #fee2e2; color: #991b1b; }
+    .category { background: #dbeafe; color: #1e40af; }
+    .summary { margin: 0; font-size: 0.95rem; line-height: 1.45; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>Smart Feedback Sorter</h1>
+    <p class="subtitle">Submit customer feedback to classify sentiment, category, and urgency.</p>
+
+    <form id="feedbackForm">
+      <label for="name">Name</label>
+      <input id="name" type="text" placeholder="e.g. Ali Raza" required />
+
+      <label for="email">Email</label>
+      <input id="email" type="email" placeholder="e.g. ali@example.com" required />
+
+      <label for="message">Feedback Message</label>
+      <textarea id="message" placeholder="Write your feedback here..." required></textarea>
+
+      <button id="submitBtn" type="submit">Submit Feedback</button>
+    </form>
+
+    <div id="resultBox" class="result-box" aria-live="polite"></div>
+  </main>
+
+  <script>
+    // Single setting at the top: switch between Test (/webhook-test/feedback) and Production (/webhook/feedback)
+    const WEBHOOK_URL = "https://devnexio.app.n8n.cloud/webhook/feedback";
+
+    const form = document.getElementById("feedbackForm");
+    const submitBtn = document.getElementById("submitBtn");
+    const resultBox = document.getElementById("resultBox");
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const name = document.getElementById("name").value.trim();
+      const email = document.getElementById("email").value.trim();
+      const message = document.getElementById("message").value.trim();
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Analyzing feedback...";
+      resultBox.style.display = "none";
+      resultBox.className = "result-box";
+
+      try {
+        const res = await fetch(WEBHOOK_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name, email, message })
+        });
+
+        const data = await res.json();
+
+        if (!res.ok || data.error) {
+          throw new Error(data.error || `Workflow error (HTTP ${res.status})`);
+        }
+
+        resultBox.innerHTML = `
+          <div class="badges">
+            <span class="badge ${data.sentiment}">${data.sentiment}</span>
+            <span class="badge category">${data.category}</span>
+            <span class="badge ${data.urgency}">Urgency: ${data.urgency}</span>
+          </div>
+          <p class="summary"><strong>Summary:</strong> ${data.summary}</p>
+        `;
+        resultBox.style.display = "block";
+      } catch (err) {
+        resultBox.className = "result-box error";
+        resultBox.textContent = err instanceof TypeError
+          ? "Cannot reach n8n Cloud. Check your internet connection, Webhook URL, and CORS setting."
+          : err.message;
+        resultBox.style.display = "block";
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Submit Feedback";
+      }
+    });
+  </script>
+</body>
+</html>
